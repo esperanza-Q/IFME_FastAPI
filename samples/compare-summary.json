@@ -1,0 +1,45 @@
+{
+  "world": {
+    "world_id": 3,
+    "title": "진로 고민 세계",
+    "choice1": "취업하기",
+    "choice2": "대학원 진학",
+    "period_value": 6,
+    "period_unit": "개월",
+    "created_at": 1764633600000,
+    "finished": false
+  },
+  "chosen": {
+    "node_id": 11,
+    "parent_node_id": null,
+    "depth": 1,
+    "title": "취업하기",
+    "values": ["안정성", "성장"],
+    "expect": "빠른 수입 시작\n경제적 독립",
+    "worry": "초봉이 낮을 수 있음\n진로 탐색 부족",
+    "satisfaction": 7,
+    "selected": true,
+    "selected_at": 1764720000000,
+    "retrospect": {
+      "values": ["안정성", "도전"],
+      "gain": "첫 월급으로 자취 시작",
+      "hardship": "잦은 야근",
+      "satisfaction": 8,
+      "updated_at": 1767312000000
+    }
+  },
+  "other": {
+    "node_id": 12,
+    "parent_node_id": null,
+    "depth": 1,
+    "title": "대학원 진학",
+    "values": ["전문성", "자유"],
+    "expect": "연구 경험",
+    "worry": "경제적 부담",
+    "satisfaction": 6,
+    "selected": false,
+    "selected_at": null,
+    "retrospect": null
+  },
+  "locale": "ko-KR"
+}
