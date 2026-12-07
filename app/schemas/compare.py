@@ -4,10 +4,8 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.common import NodeInput, WorldInput
 
-HEADLINE_MAX = 40
-POINTS_MAX_ITEMS = 4
-POINT_MAX = 20
-INSIGHT_MAX = 80
+ITEMS_MAX = 4
+ITEM_MAX_CHARS = 12
 
 class CompareRequest(BaseModel):
     world: WorldInput
@@ -22,69 +20,51 @@ class CompareRequest(BaseModel):
         return self
 
 
-class ExpectVsRealBlock(BaseModel):
-    headline: str = Field(max_length=HEADLINE_MAX)
-    expect_points: list[str] = Field(max_length=POINTS_MAX_ITEMS)
-    real_points: list[str] = Field(max_length=POINTS_MAX_ITEMS)
-    insight: str = Field(max_length=INSIGHT_MAX)
+class Card(BaseModel):
+    """카드 한 장. 앱이 각 항목 앞에 글머리 기호를 붙인다."""
+
+    good: list[str] = Field(max_length=ITEMS_MAX, description=f"★ 좋은 점. 0~{ITEMS_MAX}개, 각 {ITEM_MAX_CHARS}자 이내")
+    bad: list[str] = Field(max_length=ITEMS_MAX, description=f"! 아쉬운 점. 0~{ITEMS_MAX}개, 각 {ITEM_MAX_CHARS}자 이내")
 
 
-class ParallelBlock(BaseModel):
-    headline: str = Field(max_length=HEADLINE_MAX)
-    real_points: list[str] = Field(max_length=POINTS_MAX_ITEMS)
-    parallel_points: list[str] = Field(max_length=POINTS_MAX_ITEMS)
-    insight: str = Field(max_length=INSIGHT_MAX)
+class ExpectVsReal(BaseModel):
+    """'예상 vs 현실' 탭"""
+
+    expect: Card = Field(description="고른 노드의 선택 전 예상 (good: 기대, bad: 걱정)")
+    real: Card = Field(description="고른 노드의 회고 (good: 얻은 것, bad: 어려웠던 점)")
+
+
+class RealVsParallel(BaseModel):
+    """'현실 vs 평행세계' 탭"""
+
+    real: Card = Field(description="expect_vs_real.real과 같은 값")
+    parallel: Card = Field(description="고르지 않은 노드의 선택 전 예상 (good: 기대, bad: 걱정)")
 
 
 class CompareResponse(BaseModel):
     request_id: str
-    expect_vs_real: ExpectVsRealBlock
-    parallel: Optional[ParallelBlock] = Field(description="other가 null이면 null")
+    expect_vs_real: ExpectVsReal
+    parallel: Optional[RealVsParallel] = Field(description="other가 null이면 null")
     model: str = Field(description="<provider>/<model-name>")
     generated_at: int = Field(description="epoch ms")
 
-def _points(desc: str):
-    return Field(description=desc, json_schema_extra={"maxItems": POINTS_MAX_ITEMS})
-
-
-class ExpectVsRealDraft(BaseModel):
-    headline: str = Field(
-        description=f"선택 전 예상과 실제 회고를 비교한 한 문장 요약. {HEADLINE_MAX}자 이내"
-    )
-    expect_points: list[str] = _points(
-        f"선택 전에 기대하거나 걱정한 핵심. 0~{POINTS_MAX_ITEMS}개, 각 {POINT_MAX}자 이내 명사형 구"
-    )
-    real_points: list[str] = _points(
-        f"회고에서 실제로 얻은 것과 어려웠던 점. 0~{POINTS_MAX_ITEMS}개, 각 {POINT_MAX}자 이내 명사형 구"
-    )
-    insight: str = Field(
-        description=f"예상한 가치와 실제로 얻은 가치를 비교한 설명. {INSIGHT_MAX}자 이내"
+def _items(desc: str):
+    return Field(
+        description=f"{desc}. 최대 {ITEMS_MAX}개, 각 {ITEM_MAX_CHARS}자 이내의 명사형 짧은 구",
+        json_schema_extra={"maxItems": ITEMS_MAX},
     )
 
 
-class ParallelDraft(BaseModel):
-    headline: str = Field(
-        description=f"고르지 않은 길을 갔다면 어땠을지 추정형으로 쓴 한 문장 요약. {HEADLINE_MAX}자 이내"
-    )
-    real_points: list[str] = _points(
-        f"고른 길에서 실제로 얻은 것. 0~{POINTS_MAX_ITEMS}개, 각 {POINT_MAX}자 이내 명사형 구"
-    )
-    parallel_points: list[str] = _points(
-        f"고르지 않은 길의 기대와 걱정에서 뽑은 핵심. 0~{POINTS_MAX_ITEMS}개, 각 {POINT_MAX}자 이내 명사형 구"
-    )
-    insight: str = Field(
-        description=f"지금 선택과 다른 길이 각각 어떤 가치를 더 채워줬을지 추정형으로 쓴 설명. {INSIGHT_MAX}자 이내"
-    )
-
+class CardDraft(BaseModel):
+    good: list[str] = _items("같은 카드의 good_source만 근거로 만든 좋은 점")
+    bad: list[str] = _items("같은 카드의 bad_source만 근거로 만든 아쉬운 점")
 
 class CompareDraft(BaseModel):
-    """other가 있을 때: 두 탭 모두 생성"""
-
-    expect_vs_real: ExpectVsRealDraft
-    parallel: ParallelDraft
+    expect: CardDraft
+    real: CardDraft
+    parallel: CardDraft
 
 
 class CompareDraftWithoutParallel(BaseModel):
-    """other가 null일 때: 예상 vs 현실 탭만 생성"""
-
-    expect_vs_real: ExpectVsRealDraft
+    expect: CardDraft
+    real: CardDraft

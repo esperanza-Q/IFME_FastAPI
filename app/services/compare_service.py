@@ -1,16 +1,10 @@
-"""API 1 비즈니스 로직.
-
-흐름: 프롬프트 만들기 -> AI 호출 (형식 위반이면 1회 재생성, 전체 25초 제한)
-      -> 글자 수 자르기 -> 응답 조립
-"""
-
 import asyncio
 import logging
 import time
 
 from app.core.config import Settings
 from app.core.errors import AppError, ErrorCode
-from app.core.text import clip, clip_list
+from app.core.text import clip_items
 from app.llm.base import (
     LLMClient,
     LLMOutputError,
@@ -20,30 +14,26 @@ from app.llm.base import (
 )
 from app.prompts.compare import SYSTEM_PROMPT, build_user_prompt
 from app.schemas.compare import (
-    HEADLINE_MAX,
-    INSIGHT_MAX,
-    POINT_MAX,
-    POINTS_MAX_ITEMS,
+    ITEM_MAX_CHARS,
+    ITEMS_MAX,
+    Card,
+    CardDraft,
     CompareDraft,
     CompareDraftWithoutParallel,
     CompareRequest,
     CompareResponse,
-    ExpectVsRealBlock,
-    ExpectVsRealDraft,
-    ParallelBlock,
-    ParallelDraft,
+    ExpectVsReal,
+    RealVsParallel,
 )
 
 logger = logging.getLogger("ifme.compare")
 
-MAX_ATTEMPTS = 2  # 명세: 검증 실패 시 1회 재생성
-
+MAX_ATTEMPTS = 2
 
 async def create_compare_summary(
     req: CompareRequest, *, llm: LLMClient, request_id: str, settings: Settings
 ) -> CompareResponse:
     has_parallel = req.other is not None
-    # other가 없으면 parallel 자체를 만들지 않도록 다른 스키마를 쓴다.
     schema = CompareDraft if has_parallel else CompareDraftWithoutParallel
     user_prompt = build_user_prompt(req)
 
@@ -68,14 +58,14 @@ async def create_compare_summary(
     except LLMProviderError:
         raise AppError(502, ErrorCode.AI_PROVIDER_ERROR, "AI provider error")
 
-    # 요청 본문은 남기지 않고 request_id, 토큰 수만 로그에 남긴다. (소요 시간은 미들웨어가 남김)
     logger.info("compare_summary request_id=%s model=%s tokens=%s", request_id, result.model, result.total_tokens)
 
     draft = result.data
+    real = _fit_card(draft.real)
     return CompareResponse(
         request_id=request_id,
-        expect_vs_real=_fit_expect_vs_real(draft.expect_vs_real),
-        parallel=_fit_parallel(draft.parallel) if has_parallel else None,
+        expect_vs_real=ExpectVsReal(expect=_fit_card(draft.expect), real=real),
+        parallel=RealVsParallel(real=real, parallel=_fit_card(draft.parallel)) if has_parallel else None,
         model=result.model,
         generated_at=int(time.time() * 1000),
     )
@@ -94,19 +84,8 @@ async def _generate_with_retry(llm: LLMClient, user_prompt: str, schema, request
     raise AssertionError("unreachable")
 
 
-def _fit_expect_vs_real(draft: ExpectVsRealDraft) -> ExpectVsRealBlock:
-    return ExpectVsRealBlock(
-        headline=clip(draft.headline, HEADLINE_MAX),
-        expect_points=clip_list(draft.expect_points, POINTS_MAX_ITEMS, POINT_MAX),
-        real_points=clip_list(draft.real_points, POINTS_MAX_ITEMS, POINT_MAX),
-        insight=clip(draft.insight, INSIGHT_MAX),
-    )
-
-
-def _fit_parallel(draft: ParallelDraft) -> ParallelBlock:
-    return ParallelBlock(
-        headline=clip(draft.headline, HEADLINE_MAX),
-        real_points=clip_list(draft.real_points, POINTS_MAX_ITEMS, POINT_MAX),
-        parallel_points=clip_list(draft.parallel_points, POINTS_MAX_ITEMS, POINT_MAX),
-        insight=clip(draft.insight, INSIGHT_MAX),
+def _fit_card(draft: CardDraft) -> Card:
+    return Card(
+        good=clip_items(draft.good, ITEMS_MAX, ITEM_MAX_CHARS),
+        bad=clip_items(draft.bad, ITEMS_MAX, ITEM_MAX_CHARS),
     )
