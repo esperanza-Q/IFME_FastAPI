@@ -32,7 +32,7 @@ from app.schemas.world_summary import (
 
 logger = logging.getLogger("ifme.world_summary")
 
-MAX_ATTEMPTS = 2  # 검증 실패 시 1회 재생성
+MAX_ATTEMPTS = 3  # 글자 수 초과, 너무 짧음, 문장 끊김 등 검증 실패 시 최대 2회 재생성
 
 
 async def create_world_summary(
@@ -65,7 +65,7 @@ async def create_world_summary(
 
     logger.info("world_summary request_id=%s model=%s tokens=%s", request_id, result.model, result.total_tokens)
 
-    draft = result.data
+    draft = result.data  # 정상 결과는 이미 글자 수 이내. 아래 clip은 만일을 위한 안전장치
     parallel_card = None
     if has_parallel:
         parallel_card = ParallelCard(
