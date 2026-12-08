@@ -106,19 +106,19 @@ pytest -v
 
 ## 명세 규칙과 구현 위치
 
-| 명세 규칙 | 구현 위치 |
-|---|---|
-| `Authorization: Bearer <APP_API_KEY>`, 틀리면 401 | `dependencies.py` `verify_app_api_key` |
-| `X-Request-Id`를 응답과 로그에 그대로 사용 | `core/request_id.py` |
-| 모든 에러를 같은 본문으로, FastAPI 기본 422도 변환 | `core/errors.py` |
-| 고른 노드에 회고 필수 | `schemas/compare.py` `CompareRequest` |
-| `other`가 null이면 `parallel`도 null | `services/compare_service.py` (AI에 다른 스키마 전달) |
-| LLM에 JSON 출력 강제, Pydantic 검증 | `llm/gemini.py` |
-| 검증 실패 시 1회 재생성, 그래도 실패하면 502 | `services/compare_service.py` `_generate_with_retry` |
-| 25초 안에 못 끝내면 504 | `services/compare_service.py` (`LLM_TIMEOUT_SECONDS`) |
-| 글자 수는 프롬프트에 적고 초과분은 서버가 자름 | `schemas/compare.py` description + `core/text.py` |
-| 사용자 입력은 데이터로 구분, 그 안의 지시는 따르지 않음 | `prompts/compare.py` |
-| 요청 본문은 로그에 남기지 않음 (request_id, 소요 시간, 토큰 수만) | `core/request_id.py`, `services/compare_service.py` |
+| 명세 규칙                                                         | 구현 위치                                             |
+| ----------------------------------------------------------------- | ----------------------------------------------------- |
+| `Authorization: Bearer <APP_API_KEY>`, 틀리면 401                 | `dependencies.py` `verify_app_api_key`                |
+| `X-Request-Id`를 응답과 로그에 그대로 사용                        | `core/request_id.py`                                  |
+| 모든 에러를 같은 본문으로, FastAPI 기본 422도 변환                | `core/errors.py`                                      |
+| 고른 노드에 회고 필수                                             | `schemas/compare.py` `CompareRequest`                 |
+| `other`가 null이면 `parallel`도 null                              | `services/compare_service.py` (AI에 다른 스키마 전달) |
+| LLM에 JSON 출력 강제, Pydantic 검증                               | `llm/gemini.py`                                       |
+| 검증 실패 시 1회 재생성, 그래도 실패하면 502                      | `services/compare_service.py` `_generate_with_retry`  |
+| 25초 안에 못 끝내면 504                                           | `services/compare_service.py` (`LLM_TIMEOUT_SECONDS`) |
+| 글자 수는 프롬프트에 적고 초과분은 서버가 자름                    | `schemas/compare.py` description + `core/text.py`     |
+| 사용자 입력은 데이터로 구분, 그 안의 지시는 따르지 않음           | `prompts/compare.py`                                  |
+| 요청 본문은 로그에 남기지 않음 (request_id, 소요 시간, 토큰 수만) | `core/request_id.py`, `services/compare_service.py`   |
 
 명세에 없지만 형식을 맞추려고 넣은 에러 코드: `NOT_FOUND`(404), `METHOD_NOT_ALLOWED`(405), `INTERNAL_ERROR`(500).
 

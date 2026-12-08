@@ -3,7 +3,7 @@ from typing import Optional
 from pydantic import BaseModel, Field, field_validator
 
 SUMMARY_MIN = 40
-SUMMARY_MAX = 80
+SUMMARY_MAX = 83
 AI_SUMMARY_MAX = 55
 LABEL_MAX = 25
 DETAIL_MAX = 54
@@ -71,12 +71,15 @@ class PathDraft(BaseModel):
 
 class _SummaryDraftBase(BaseModel):
     expect_summary: str = Field(
+        max_length=SUMMARY_MAX,
         description=f"기대했던 점과 실제 성과를 비교한 문장. '~했습니다'로 끝냄. 공백 포함 {SUMMARY_MIN}~{SUMMARY_MAX}자"
     )
     worry_summary: str = Field(
+        max_length=SUMMARY_MAX,
         description=f"걱정했던 점과 실제 문제를 비교한 문장. '~했습니다'로 끝냄. 공백 포함 {SUMMARY_MIN}~{SUMMARY_MAX}자"
     )
     ai_summary: str = Field(
+        max_length=AI_SUMMARY_MAX,
         description=f"선택 전체를 요약한 한 문장. '~했습니다' 계열로 끝냄. 공백 포함 {AI_SUMMARY_MAX}자 이내"
     )
 
@@ -85,6 +88,14 @@ class _SummaryDraftBase(BaseModel):
     def _min_len(cls, v: str) -> str:
         if len(_normalize(v)) < SUMMARY_MIN:
             raise ValueError(f"must be at least {SUMMARY_MIN} chars")
+        return v
+
+    @field_validator("expect_summary", "worry_summary", "ai_summary")
+    @classmethod
+    def _complete_sentence(cls, v: str) -> str:
+        # 글자 수에 맞추려다 문장이 중간에 끊긴 결과는 다시 생성하게 한다
+        if not _normalize(v).rstrip(".").endswith("다"):
+            raise ValueError("sentence must end with '다'")
         return v
 
 
